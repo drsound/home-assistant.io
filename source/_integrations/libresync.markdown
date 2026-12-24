@@ -4,10 +4,12 @@ ha_domain: libresync
 ha_release: '2026.11'
 ---
 
-The **LibreSync** {% term integration %} lets you control audio hubs built on the Libre Wireless LibreSync platform over your local network, such as the Platin Stereo Hub. It needs no cloud account, and the vendor's app is only needed for the hub's initial setup.
+The **LibreSync** {% term integration %} lets you control audio hubs built on the Libre Wireless LibreSync platform, such as the Platin Stereo Hub, over your local network. It does not need a cloud account. You only need the vendor's app to set up the hub and to create or edit its EQ presets.
 
 ## Use cases
 
+- Reduce bass at night with a softer EQ preset, and switch back to your regular preset in the morning.
+- Select a film EQ preset when the hub switches to the TV input, and a music preset when it switches back to streaming.
 - Show what the hub is playing, and from which source, on a dashboard.
 - Lower the volume in the evening from an automation.
 - Pause playback when a call comes in.
@@ -46,9 +48,79 @@ The hub is represented by a media player entity, which provides:
 - Play, pause, stop, next track, and previous track, for content streamed to the hub.
 - The title, artist, album, artwork, duration, and position of the current track.
 
+### Selects
+
+- **EQ preset**: Selects one of the hub's three EQ presets, `1`, `2`, or `3`. Create and edit the presets in the vendor's app. While the app's EQ editor is open, the state is `unknown` until you select one of the three presets again.
+
 ## LibreSync automation examples
 
 {% include docs/paste_yaml_tip.md %}
+
+### Automation: Use a softer EQ preset at night
+
+Create a preset with less bass in the vendor's app, for example preset 3. This automation selects it at 22:00 and switches back to preset 1 at 07:00.
+
+- **Trigger**: Time: 22:00 or 07:00
+- **Action**: Select: select preset 3 at night, preset 1 in the morning
+
+{% details "YAML example for a softer EQ preset at night" %}
+
+{% example %}
+automation: |
+  alias: "Softer EQ preset at night"
+  triggers:
+    - trigger: time
+      at: "22:00:00"
+      id: night
+    - trigger: time
+      at: "07:00:00"
+      id: morning
+  actions:
+    - action: select.select_option
+      target:
+        entity_id: select.stereo_hub_eq_preset
+      data:
+        option: "{{ '3' if trigger.id == 'night' else '1' }}"
+{% endexample %}
+
+{% enddetails %}
+
+### Automation: Select the EQ preset by source
+
+This example selects preset 2, created for films, when the hub switches to the HDMI source, and preset 1 when it switches back to streaming. Use the source names your hub reports in the media player's source list.
+
+- **Trigger**: State: the hub's source changes to `hdmi` or `streaming`
+- **Action**: Select: select preset 2 for `hdmi`, preset 1 for `streaming`
+
+{% details "YAML example for selecting the EQ preset by source" %}
+
+<!-- textlint-disable terminology -->
+
+{% example %}
+automation: |
+  alias: "EQ preset by source"
+  triggers:
+    - trigger: state
+      entity_id: media_player.stereo_hub
+      attribute: source
+      to: "hdmi"
+      id: film
+    - trigger: state
+      entity_id: media_player.stereo_hub
+      attribute: source
+      to: "streaming"
+      id: music
+  actions:
+    - action: select.select_option
+      target:
+        entity_id: select.stereo_hub_eq_preset
+      data:
+        option: "{{ '2' if trigger.id == 'film' else '1' }}"
+{% endexample %}
+
+<!-- textlint-enable terminology -->
+
+{% enddetails %}
 
 ### Automation: Lower the volume in the evening
 
@@ -99,14 +171,15 @@ automation: |
 
 ## Data updates
 
-The hub pushes changes to volume, source, playback state, and track information as they happen, so Home Assistant usually reflects them within a second. The integration also contacts the hub every 30 seconds, which is how it notices a hub that has lost power.
+The hub pushes changes to volume, source, playback state, track information, and the EQ preset as they happen, so Home Assistant usually reflects them within a second. The integration also contacts the hub every 30 seconds, which is how it notices a hub that has lost power.
 
 ## Known limitations
 
 - **No on/off control.** The hub's power button does not switch it off in the usual sense. It stops playback, and the hub switches itself back on as soon as something starts playing. The media player therefore has no on/off control.
 - **No mute control.** The hub has no mute command that works over the network. If the hub is muted with its remote or the vendor's app, Home Assistant shows it as muted.
 - Seeking, media browsing, speaker grouping, and multiroom are not supported.
-- EQ, room correction, and EQ presets are not supported.
+- Room correction and manual EQ are not supported.
+- You can only select EQ presets in Home Assistant. Create and edit them in the vendor's app.
 
 ## Troubleshooting
 
